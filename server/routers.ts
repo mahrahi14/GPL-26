@@ -1,28 +1,127 @@
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { nanoid } from "nanoid";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, publicProcedure, router } from "./_core/trpc";
+import { createApplication, getApplicationByTransactionId, listApplications, updateApplicationStatus } from "./db";
+
+const ADMIN_EMAIL = "mahrahi774@gmail.com";
+const DEADLINE = new Date("2026-12-15T23:59:59+06:00");
+const FRANCHISES = ["The Royals", "The Warriors", "The Hunters", "The Lions", "The Sixers", "The Fortune"] as const;
+
+function isApplicationOpen() {
+  return new Date() <= DEADLINE;
+}
+
+function createApplicationId(type: "player" | "franchise") {
+  const prefix = type === "player" ? "GPL-P" : "GPL-F";
+  return `${prefix}-${nanoid(8).toUpperCase()}`;
+}
+
+const applicationInput = z.object({
+  applicationType: z.enum(["player", "franchise"]),
+  fullName: z.string().trim().min(2, "নাম লিখুন").max(160),
+  phone: z.string().trim().min(8, "সঠিক ফোন নম্বর দিন").max(32),
+  email: z.string().trim().email("সঠিক ইমেইল দিন").optional().or(z.literal("")),
+  address: z.string().trim().max(1000).optional().or(z.literal("")),
+  dateOfBirth: z.string().trim().max(32).optional().or(z.literal("")),
+  age: z.string().trim().max(8).optional().or(z.literal("")),
+  playerRole: z.string().trim().max(40).optional().or(z.literal("")),
+  battingStyle: z.string().trim().max(40).optional().or(z.literal("")),
+  bowlingStyle: z.string().trim().max(60).optional().or(z.literal("")),
+  experience: z.string().trim().max(2000).optional().or(z.literal("")),
+  jerseySize: z.string().trim().max(12).optional().or(z.literal("")),
+  emergencyContactName: z.string().trim().max(160).optional().or(z.literal("")),
+  emergencyContactPhone: z.string().trim().max(32).optional().or(z.literal("")),
+  ownerName: z.string().trim().max(160).optional().or(z.literal("")),
+  managerName: z.string().trim().max(160).optional().or(z.literal("")),
+  teamDescription: z.string().trim().max(2000).optional().or(z.literal("")),
+  homeGround: z.string().trim().max(180).optional().or(z.literal("")),
+  teamColor: z.string().trim().max(80).optional().or(z.literal("")),
+  preferredFranchise: z.enum(FRANCHISES).optional(),
+  paymentMethod: z.enum(["bkash", "nagad"]),
+  transactionId: z.string().trim().min(4, "Transaction ID দিন").max(120),
+  consent: z.literal(true, { message: "সম্মতি দিতে হবে" }),
+});
+
+function assertAdminEmail(email?: string | null) {
+  if (!email || email.toLowerCase() !== ADMIN_EMAIL) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "এই admin panel ব্যবহারের অনুমতি নেই।" });
+  }
+}
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
-
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  site: router({
+    config: publicProcedure.query(() => ({
+      season: "GPL-2026",
+      deadline: DEADLINE.toISOString(),
+      isOpen: isApplicationOpen(),
+      playerFee: 20,
+      franchiseFee: 500,
+      paymentNumber: "01613076654",
+      venue: "গোটারগ্রাম পশ্চিম মাঠ",
+      location: "গোটারগ্রাম, জকিগঞ্জ, সিলেট",
+    })),
+  }),
+  applications: router({
+    submit: publicProcedure.input(applicationInput).mutation(async ({ input }) => {
+      if (!isApplicationOpen()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "আবেদনের সময়সীমা শেষ হয়েছে।" });
+      }
+      if (input.applicationType === "franchise" && !input.preferredFranchise) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "একটি ফ্রাঞ্চাইজি পছন্দ করুন।" });
+      }
+      const duplicate = await getApplicationByTransactionId(input.transactionId);
+      if (duplicate) {
+        throw new TRPCError({ code: "CONFLICT", message: "এই Transaction ID দিয়ে আগে আবেদন করা হয়েছে।" });
+      }
+      const fee = input.applicationType === "player" ? 20 : 500;
+      const result = await createApplication({
+        ...input,
+        email: input.email || null,
+        address: input.address || null,
+        dateOfBirth: input.dateOfBirth || null,
+        age: input.age || null,
+        playerRole: input.playerRole || null,
+        battingStyle: input.battingStyle || null,
+        bowlingStyle: input.bowlingStyle || null,
+        experience: input.experience || null,
+        jerseySize: input.jerseySize || null,
+        emergencyContactName: input.emergencyContactName || null,
+        emergencyContactPhone: input.emergencyContactPhone || null,
+        ownerName: input.ownerName || null,
+        managerName: input.managerName || null,
+        teamDescription: input.teamDescription || null,
+        homeGround: input.homeGround || null,
+        teamColor: input.teamColor || null,
+        applicationId: createApplicationId(input.applicationType),
+        status: "pending",
+        consent: true,
+      });
+      return { applicationId: result?.applicationId, fee };
+    }),
+  }),
+  admin: router({
+    applications: adminProcedure.query(async ({ ctx }) => {
+      assertAdminEmail(ctx.user.email);
+      return listApplications();
+    }),
+    updateStatus: adminProcedure.input(z.object({ applicationId: z.string(), status: z.enum(["pending", "under_review", "approved", "rejected"]) })).mutation(async ({ ctx, input }) => {
+      assertAdminEmail(ctx.user.email);
+      return updateApplicationStatus(input.applicationId, input.status);
+    }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

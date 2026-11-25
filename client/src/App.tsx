@@ -4,39 +4,16 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { SiteShell } from "./components/SiteShell";
 import Home from "./pages/Home";
+import Application from "./pages/Application";
+import Admin from "./pages/Admin";
+import { About, Contact, Fixtures, Gallery, News, Players, PointsTable, Results, Rules, Sponsors, Teams } from "./pages/InfoPages";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
-  return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
-  );
+  return <SiteShell><Switch><Route path="/" component={Home} /><Route path="/about" component={About} /><Route path="/application" component={Application} /><Route path="/teams" component={Teams} /><Route path="/players" component={Players} /><Route path="/fixtures" component={Fixtures} /><Route path="/results" component={Results} /><Route path="/points-table" component={PointsTable} /><Route path="/news" component={News} /><Route path="/gallery" component={Gallery} /><Route path="/rules" component={Rules} /><Route path="/sponsors" component={Sponsors} /><Route path="/contact" component={Contact} /><Route path="/admin" component={Admin} /><Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch></SiteShell>;
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
-function App() {
-  return (
-    <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </ThemeProvider>
-    </ErrorBoundary>
-  );
+export default function App() {
+  return <ErrorBoundary><ThemeProvider defaultTheme="light"><TooltipProvider><Toaster /><Router /></TooltipProvider></ThemeProvider></ErrorBoundary>;
 }
-
-export default App;
