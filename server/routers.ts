@@ -11,9 +11,12 @@ import { storageGetSignedUrl, storagePut } from "./storage";
 const ADMIN_EMAIL = "mahrahi774@gmail.com";
 const DEADLINE = new Date("2026-12-15T23:59:59+06:00");
 const FRANCHISES = ["The Royals", "The Warriors", "The Hunters", "The Lions", "The Sixers", "The Fortune"] as const;
-// Replace these empty slots with the stable /manus-storage/public/... URLs
-// after the organizer supplies the six franchise logos.
-const FRANCHISE_LOGOS: Partial<Record<(typeof FRANCHISES)[number], string>> = {};
+const FRANCHISE_LOGOS: Partial<Record<(typeof FRANCHISES)[number], string>> = {
+  "The Royals": "/manus-storage/public/the-royals_530cb296.jpg",
+  "The Warriors": "/manus-storage/public/the-warriors_d4a585f6.jpg",
+  "The Hunters": "/manus-storage/public/the-hunters_a4ccbad5.jpg",
+  "The Lions": "/manus-storage/public/the-lions_9f732e4c.jpg",
+};
 const MAX_PLAYER_PHOTO_BYTES = 2 * 1024 * 1024;
 
 function isApplicationOpen() {
