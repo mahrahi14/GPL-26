@@ -40,7 +40,9 @@ const applicationInput = z.object({
   teamDescription: z.string().trim().max(2000).optional().or(z.literal("")),
   homeGround: z.string().trim().max(180).optional().or(z.literal("")),
   teamColor: z.string().trim().max(80).optional().or(z.literal("")),
-  preferredFranchise: z.enum(FRANCHISES).optional(),
+  // An older/browser client may submit the blank select value for players.
+  // Treat it as omitted rather than rejecting an otherwise valid application.
+  preferredFranchise: z.union([z.enum(FRANCHISES), z.literal("")]).optional(),
   paymentMethod: z.enum(["bkash", "nagad"]),
   transactionId: z.string().trim().min(4, "Transaction ID দিন").max(120),
   consent: z.literal(true, { message: "সম্মতি দিতে হবে" }),
@@ -82,34 +84,45 @@ export const appRouter = router({
       if (input.applicationType === "franchise" && !input.preferredFranchise) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "একটি ফ্রাঞ্চাইজি পছন্দ করুন।" });
       }
-      const duplicate = await getApplicationByTransactionId(input.transactionId);
-      if (duplicate) {
-        throw new TRPCError({ code: "CONFLICT", message: "এই Transaction ID দিয়ে আগে আবেদন করা হয়েছে।" });
+      try {
+        const duplicate = await getApplicationByTransactionId(input.transactionId);
+        if (duplicate) {
+          throw new TRPCError({ code: "CONFLICT", message: "এই Transaction ID দিয়ে আগে আবেদন করা হয়েছে।" });
+        }
+        const fee = input.applicationType === "player" ? 20 : 500;
+        const result = await createApplication({
+          ...input,
+          email: input.email || null,
+          address: input.address || null,
+          dateOfBirth: input.dateOfBirth || null,
+          age: input.age || null,
+          playerRole: input.playerRole || null,
+          battingStyle: input.battingStyle || null,
+          bowlingStyle: input.bowlingStyle || null,
+          experience: input.experience || null,
+          jerseySize: input.jerseySize || null,
+          emergencyContactName: input.emergencyContactName || null,
+          emergencyContactPhone: input.emergencyContactPhone || null,
+          ownerName: input.ownerName || null,
+          managerName: input.managerName || null,
+          teamDescription: input.teamDescription || null,
+          homeGround: input.homeGround || null,
+          teamColor: input.teamColor || null,
+          preferredFranchise: input.preferredFranchise || null,
+          applicationId: createApplicationId(input.applicationType),
+          status: "pending",
+          consent: true,
+        });
+        return { applicationId: result?.applicationId, fee };
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        const dbError = error as { code?: string; errno?: number };
+        if (dbError.code === "ER_DUP_ENTRY" || dbError.errno === 1062) {
+          throw new TRPCError({ code: "CONFLICT", message: "এই Transaction ID দিয়ে আগে আবেদন করা হয়েছে।" });
+        }
+        console.error("[Applications] Submit failed:", error instanceof Error ? error.message : "unknown error");
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "আবেদন সংরক্ষণ করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।" });
       }
-      const fee = input.applicationType === "player" ? 20 : 500;
-      const result = await createApplication({
-        ...input,
-        email: input.email || null,
-        address: input.address || null,
-        dateOfBirth: input.dateOfBirth || null,
-        age: input.age || null,
-        playerRole: input.playerRole || null,
-        battingStyle: input.battingStyle || null,
-        bowlingStyle: input.bowlingStyle || null,
-        experience: input.experience || null,
-        jerseySize: input.jerseySize || null,
-        emergencyContactName: input.emergencyContactName || null,
-        emergencyContactPhone: input.emergencyContactPhone || null,
-        ownerName: input.ownerName || null,
-        managerName: input.managerName || null,
-        teamDescription: input.teamDescription || null,
-        homeGround: input.homeGround || null,
-        teamColor: input.teamColor || null,
-        applicationId: createApplicationId(input.applicationType),
-        status: "pending",
-        consent: true,
-      });
-      return { applicationId: result?.applicationId, fee };
     }),
   }),
   admin: router({

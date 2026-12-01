@@ -5,13 +5,35 @@ import { StatusPill } from "@/components/SiteShell";
 import { trpc } from "@/lib/trpc";
 
 type Mode = "player" | "franchise" | null;
-type FormState = Record<string, string | boolean> & {
+const franchises = ["The Royals", "The Warriors", "The Hunters", "The Lions", "The Sixers", "The Fortune"] as const;
+type Franchise = typeof franchises[number];
+
+type FormState = {
   applicationType: "player" | "franchise";
+  fullName: string;
+  phone: string;
+  email: string;
+  address: string;
+  dateOfBirth: string;
+  age: string;
+  playerRole: string;
+  battingStyle: string;
+  bowlingStyle: string;
+  experience: string;
+  jerseySize: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  ownerName: string;
+  managerName: string;
+  teamDescription: string;
+  homeGround: string;
+  teamColor: string;
+  preferredFranchise: Franchise | "";
   paymentMethod: "bkash" | "nagad";
+  transactionId: string;
   consent: boolean;
 };
 
-const franchises = ["The Royals", "The Warriors", "The Hunters", "The Lions", "The Sixers", "The Fortune"];
 const initialForm: FormState = {
   applicationType: "player", fullName: "", phone: "", email: "", address: "", dateOfBirth: "", age: "",
   playerRole: "", battingStyle: "", bowlingStyle: "", experience: "", jerseySize: "", emergencyContactName: "",
@@ -25,6 +47,7 @@ export default function Application() {
   const [mode, setMode] = useState<Mode>(() => getModeFromUrl());
   const [form, setForm] = useState<FormState>(initialForm);
   const [successId, setSuccessId] = useState<string | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
   const submit = trpc.applications.submit.useMutation({
     onSuccess: data => {
       setSuccessId(data.applicationId ?? null);
@@ -42,7 +65,10 @@ export default function Application() {
     }
   }, [location]);
 
-  const setField = (key: string, value: string | boolean) => setForm(previous => ({ ...previous, [key]: value }));
+  const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setClientError(null);
+    setForm(previous => ({ ...previous, [key]: value }));
+  };
   const chooseMode = (next: "player" | "franchise") => {
     setMode(next);
     setForm(previous => ({ ...previous, applicationType: next }));
@@ -51,8 +77,19 @@ export default function Application() {
   };
   const submitForm = (event: FormEvent) => {
     event.preventDefault();
-    if (!form.consent) return;
-    submit.mutate(form as never);
+    setClientError(null);
+    if (!form.consent) {
+      setClientError("ফাইনাল সাবমিটের আগে সম্মতির checkbox নির্বাচন করুন।");
+      return;
+    }
+
+    // Player applications may leave the franchise preference blank. The API
+    // accepts an omitted value, not the empty string sent by a select element.
+    submit.mutate({
+      ...form,
+      preferredFranchise: form.preferredFranchise || undefined,
+      consent: true,
+    });
   };
 
   if (successId) {
@@ -82,10 +119,10 @@ export default function Application() {
           {mode === "player" ? <FormSection title="Player profile" number="02">
             <div className="field-row"><Field label="খেলোয়াড়ের ভূমিকা" required><select value={String(form.playerRole)} onChange={event => setField("playerRole", event.target.value)} required><option value="">নির্বাচন করুন</option><option>Batsman</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select></Field><Field label="Jersey size"><select value={String(form.jerseySize)} onChange={event => setField("jerseySize", event.target.value)}><option value="">নির্বাচন করুন</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></Field></div>
             <div className="field-row"><Field label="ব্যাটিং স্টাইল"><select value={String(form.battingStyle)} onChange={event => setField("battingStyle", event.target.value)}><option value="">নির্বাচন করুন</option><option>Right hand</option><option>Left hand</option></select></Field><Field label="বোলিং স্টাইল"><select value={String(form.bowlingStyle)} onChange={event => setField("bowlingStyle", event.target.value)}><option value="">নির্বাচন করুন</option><option>Right-arm fast</option><option>Left-arm fast</option><option>Right-arm spin</option><option>Left-arm spin</option><option>Not applicable</option></select></Field></div>
-            <Field label="পছন্দের ফ্রাঞ্চাইজি"><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value)}><option value="">যেকোনো / পরে নির্ধারিত</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
+            <Field label="পছন্দের ফ্রাঞ্চাইজি"><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value as FormState["preferredFranchise"])}><option value="">যেকোনো / পরে নির্ধারিত</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
             <Field label="আগের খেলার অভিজ্ঞতা"><textarea value={String(form.experience)} onChange={event => setField("experience", event.target.value)} rows={3} placeholder="ক্লাব, টুর্নামেন্ট বা স্থানীয় ক্রিকেটের অভিজ্ঞতা" /></Field>
           </FormSection> : <FormSection title="Franchise profile" number="02">
-            <Field label="প্রস্তাবিত ফ্রাঞ্চাইজি নির্বাচন করুন" required><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value)} required><option value="">একটি ফ্রাঞ্চাইজি বেছে নিন</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
+            <Field label="প্রস্তাবিত ফ্রাঞ্চাইজি নির্বাচন করুন" required><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value as FormState["preferredFranchise"])} required><option value="">একটি ফ্রাঞ্চাইজি বেছে নিন</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
             <div className="field-row"><Field label="মালিকের নাম" required><input value={String(form.ownerName)} onChange={event => setField("ownerName", event.target.value)} required placeholder="Owner name" /></Field><Field label="ম্যানেজারের নাম"><input value={String(form.managerName)} onChange={event => setField("managerName", event.target.value)} placeholder="Manager name" /></Field></div>
             <div className="field-row"><Field label="হোম গ্রাউন্ড"><input value={String(form.homeGround)} onChange={event => setField("homeGround", event.target.value)} placeholder="যদি থাকে" /></Field><Field label="দলের সম্ভাব্য রং"><input value={String(form.teamColor)} onChange={event => setField("teamColor", event.target.value)} placeholder="যেমন: Navy & Gold" /></Field></div>
             <Field label="ফ্রাঞ্চাইজির সংক্ষিপ্ত পরিচিতি"><textarea value={String(form.teamDescription)} onChange={event => setField("teamDescription", event.target.value)} rows={4} placeholder="আপনার দল, এলাকার পরিচয় ও পরিকল্পনা সম্পর্কে লিখুন" /></Field>
@@ -93,9 +130,9 @@ export default function Application() {
 
           <FormSection title="Payment & final submit" number="03">
             <div className="payment-instruction"><CreditCard size={21} /><div><b>{fee}৳ Send Money করুন</b><span>bKash বা Nagad · 01613076654</span></div><StatusPill tone="gold">{mode === "player" ? "Player fee" : "Franchise fee"}</StatusPill></div>
-            <div className="field-row"><Field label="Payment method" required><select value={String(form.paymentMethod)} onChange={event => setField("paymentMethod", event.target.value)} required><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></Field><Field label="Transaction ID" required><input value={String(form.transactionId)} onChange={event => setField("transactionId", event.target.value)} required placeholder="আপনার Txn ID লিখুন" /></Field></div>
+            <div className="field-row"><Field label="Payment method" required><select value={String(form.paymentMethod)} onChange={event => setField("paymentMethod", event.target.value as FormState["paymentMethod"])} required><option value="bkash">bKash</option><option value="nagad">Nagad</option></select></Field><Field label="Transaction ID" required><input value={String(form.transactionId)} onChange={event => setField("transactionId", event.target.value)} required placeholder="আপনার Txn ID লিখুন" /></Field></div>
             <label className="consent-line"><input type="checkbox" checked={Boolean(form.consent)} onChange={event => setField("consent", event.target.checked)} required /><span>আমি নিশ্চিত করছি যে দেওয়া তথ্য সঠিক এবং GPL-2026-এর নিয়ম মেনে চলতে সম্মত।</span></label>
-            {submit.error && <div className="form-error"><AlertCircle size={17} /> {submit.error.message}</div>}
+            {(clientError || submit.error) && <div className="form-error" role="alert"><AlertCircle size={17} /> {clientError || submit.error?.message}</div>}
             <button className="button button-blue submit-button" type="submit" disabled={submit.isPending}>{submit.isPending ? "Submitting…" : "Final submit"} <Send size={17} /></button>
             <p className="form-footnote"><ShieldCheck size={15} /> আপনার তথ্য শুধুমাত্র GPL-2026 আবেদন যাচাইয়ের জন্য ব্যবহার করা হবে। NID বা জন্মনিবন্ধন প্রয়োজন নেই।</p>
           </FormSection>

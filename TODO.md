@@ -26,7 +26,7 @@
 - [x] **Admin application review**
   - Provide `/admin` for the configured admin identity M A Halim Rahi / mahrahi774@gmail.com.
   - List applications, filter by Player/Franchise and status, inspect details and update Pending/Under Review/Approved/Rejected.
-  - Keep authentication and admin checks server-side; do not expose admin data to public routes.
+  - Keep authentication and admin checks server-side; do not expose admin data to public routes. The sign-in action starts Manus OAuth, returns to `/admin`, gates the query to the organizer email, and reports load/update failures.
 
 - [x] **Brand assets and editable placeholders**
   - Use the supplied GPL-2026 logo in the site header/hero/favicon treatment.
@@ -38,4 +38,4 @@
 
 - [x] **Diagnostics and delivery**
   - Keep `public/manus-routes.json` synchronized with all public and admin routes.
-  - Configure TypeScript diagnostics, run typecheck/build, start the managed dev command, verify key routes and save a canonical checkpoint.
+  - Configure TypeScript diagnostics, run typecheck/build, start the managed dev command, verify key routes and save a canonical checkpoint. Latest repair checks: `pnpm check` and `pnpm build` pass, `/api/health` returns 200, unauthenticated admin API returns 403, and the managed `applications` table is present.
