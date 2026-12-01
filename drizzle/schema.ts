@@ -39,6 +39,7 @@ export const applications = mysqlTable("applications", {
   homeGround: varchar("homeGround", { length: 180 }),
   teamColor: varchar("teamColor", { length: 80 }),
   preferredFranchise: varchar("preferredFranchise", { length: 100 }),
+  photoKey: varchar("photoKey", { length: 255 }),
 
   paymentMethod: mysqlEnum("paymentMethod", ["bkash", "nagad"]).notNull(),
   transactionId: varchar("transactionId", { length: 120 }).notNull().unique(),

@@ -28,6 +28,12 @@
   - List applications, filter by Player/Franchise and status, inspect details and update Pending/Under Review/Approved/Rejected.
   - Keep authentication and admin checks server-side; do not expose admin data to public routes. The sign-in action starts Manus OAuth, returns to `/admin`, gates the query to the organizer email, and reports load/update failures.
 
+- [x] **Applicant status and approved ID cards**
+  - Provide `/application/status` where a Player or Franchise applicant verifies an application with Application ID plus the original mobile number.
+  - Show Pending, Under Review, Approved or Rejected status without exposing the record to public listing.
+  - Require new Player applications to upload a JPG/PNG/WebP photo up to 2MB, store it privately, and show it only through a signed URL for an approved card.
+  - For an approved application, show a printable/downloadable GPL-2026 ID card containing the GPL logo, applicant name, Player/Franchise ID, player photo or franchise logo slot, franchise name and relevant role/owner details.
+
 - [x] **Brand assets and editable placeholders**
   - Use the supplied GPL-2026 logo in the site header/hero/favicon treatment.
   - Keep an empty sponsor-logo section and YouTube placeholder that can be updated later without restructuring the site.

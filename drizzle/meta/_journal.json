@@ -15,6 +15,13 @@
       "when": 1795610863190,
       "tag": "0001_shiny_quicksilver",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796155913130,
+      "tag": "0002_fat_warstar",
+      "breakpoints": true
     }
   ]
 }

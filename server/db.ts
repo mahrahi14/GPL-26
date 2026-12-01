@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { applications, InsertApplication, users, InsertUser } from "../drizzle/schema";
 import { ENV } from "./_core/env";
@@ -67,6 +67,17 @@ export async function getApplicationByTransactionId(transactionId: string) {
   const db = await getDb();
   if (!db) return undefined;
   const result = await db.select().from(applications).where(eq(applications.transactionId, transactionId)).limit(1);
+  return result[0];
+}
+
+export async function getApplicationByIdAndPhone(applicationId: string, phone: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select()
+    .from(applications)
+    .where(and(eq(applications.applicationId, applicationId), eq(applications.phone, phone)))
+    .limit(1);
   return result[0];
 }
 

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Copy, CreditCard, LockKeyhole, Send, ShieldCheck, Trophy, UsersRound } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { StatusPill } from "@/components/SiteShell";
@@ -29,6 +29,7 @@ type FormState = {
   homeGround: string;
   teamColor: string;
   preferredFranchise: Franchise | "";
+  photoData: string;
   paymentMethod: "bkash" | "nagad";
   transactionId: string;
   consent: boolean;
@@ -38,7 +39,7 @@ const initialForm: FormState = {
   applicationType: "player", fullName: "", phone: "", email: "", address: "", dateOfBirth: "", age: "",
   playerRole: "", battingStyle: "", bowlingStyle: "", experience: "", jerseySize: "", emergencyContactName: "",
   emergencyContactPhone: "", ownerName: "", managerName: "", teamDescription: "", homeGround: "", teamColor: "",
-  preferredFranchise: "", paymentMethod: "bkash", transactionId: "", consent: false,
+  preferredFranchise: "", photoData: "", paymentMethod: "bkash", transactionId: "", consent: false,
 };
 
 export default function Application() {
@@ -75,11 +76,35 @@ export default function Application() {
     setLocation(`/application?type=${next}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      setField("photoData", "");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      event.target.value = "";
+      setClientError("শুধু JPG, PNG বা WebP photo upload করুন।");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      event.target.value = "";
+      setClientError("Player photo সর্বোচ্চ 2MB হতে হবে।");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setField("photoData", typeof reader.result === "string" ? reader.result : "");
+    reader.readAsDataURL(file);
+  };
   const submitForm = (event: FormEvent) => {
     event.preventDefault();
     setClientError(null);
     if (!form.consent) {
       setClientError("ফাইনাল সাবমিটের আগে সম্মতির checkbox নির্বাচন করুন।");
+      return;
+    }
+    if (form.applicationType === "player" && !form.photoData) {
+      setClientError("Player ID card-এর জন্য একটি photo upload করুন।");
       return;
     }
 
@@ -121,6 +146,7 @@ export default function Application() {
             <div className="field-row"><Field label="ব্যাটিং স্টাইল"><select value={String(form.battingStyle)} onChange={event => setField("battingStyle", event.target.value)}><option value="">নির্বাচন করুন</option><option>Right hand</option><option>Left hand</option></select></Field><Field label="বোলিং স্টাইল"><select value={String(form.bowlingStyle)} onChange={event => setField("bowlingStyle", event.target.value)}><option value="">নির্বাচন করুন</option><option>Right-arm fast</option><option>Left-arm fast</option><option>Right-arm spin</option><option>Left-arm spin</option><option>Not applicable</option></select></Field></div>
             <Field label="পছন্দের ফ্রাঞ্চাইজি"><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value as FormState["preferredFranchise"])}><option value="">যেকোনো / পরে নির্ধারিত</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
             <Field label="আগের খেলার অভিজ্ঞতা"><textarea value={String(form.experience)} onChange={event => setField("experience", event.target.value)} rows={3} placeholder="ক্লাব, টুর্নামেন্ট বা স্থানীয় ক্রিকেটের অভিজ্ঞতা" /></Field>
+            <Field label="Player photo (JPG, PNG বা WebP · সর্বোচ্চ 2MB)" required><input type="file" accept="image/jpeg,image/png,image/webp" required={!form.photoData} onChange={handlePhotoChange} />{form.photoData && <img className="photo-preview" src={form.photoData} alt="Player preview" />}</Field>
           </FormSection> : <FormSection title="Franchise profile" number="02">
             <Field label="প্রস্তাবিত ফ্রাঞ্চাইজি নির্বাচন করুন" required><select value={String(form.preferredFranchise)} onChange={event => setField("preferredFranchise", event.target.value as FormState["preferredFranchise"])} required><option value="">একটি ফ্রাঞ্চাইজি বেছে নিন</option>{franchises.map(name => <option key={name}>{name}</option>)}</select></Field>
             <div className="field-row"><Field label="মালিকের নাম" required><input value={String(form.ownerName)} onChange={event => setField("ownerName", event.target.value)} required placeholder="Owner name" /></Field><Field label="ম্যানেজারের নাম"><input value={String(form.managerName)} onChange={event => setField("managerName", event.target.value)} placeholder="Manager name" /></Field></div>
@@ -150,6 +176,6 @@ function getModeFromUrl(): Mode {
 
 function ClosedPanel() { return <section className="shell closed-panel"><LockKeyhole /><StatusPill tone="muted">Applications closed</StatusPill><h2>এই আসরের আবেদন বন্ধ হয়ে গেছে</h2><p>১৫ ডিসেম্বর ২০২৬ রাত ১১:৫৯ মিনিটের পর নতুন আবেদন গ্রহণ করা হচ্ছে না। GPL-এর খবর ও ফলাফলের জন্য সাইটে থাকুন।</p><Link href="/" className="button button-blue">হোমপেজে ফিরুন <ArrowRight size={17} /></Link></section>; }
 
-function ApplicationChooser({ chooseMode }: { chooseMode: (mode: "player" | "franchise") => void }) { return <section className="shell chooser"><div className="chooser-label"><span className="eyebrow">Step 01 · Choose your entry</span><h2>আপনি কীভাবে GPL-এ আসছেন?</h2><p>আপনার পথ বেছে নিন। পরের ধাপে প্রয়োজনীয় তথ্য ও payment instructions দেওয়া থাকবে।</p></div><div className="chooser-grid"><button onClick={() => chooseMode("player")} className="chooser-card"><span className="chooser-no">01</span><span className="chooser-icon"><UsersRound /></span><h3>Apply as Player</h3><p>নিজের ক্রিকেট প্রোফাইল দিয়ে আবেদন করুন।</p><b>Fee · 20৳ <ArrowRight size={17} /></b></button><button onClick={() => chooseMode("franchise")} className="chooser-card franchise-choice"><span className="chooser-no">02</span><span className="chooser-icon"><Trophy /></span><h3>Apply as Franchise</h3><p>একটি নির্ধারিত ফ্রাঞ্চাইজি বেছে আবেদন করুন।</p><b>Fee · 500৳ <ArrowRight size={17} /></b></button></div><div className="chooser-note"><LockKeyhole size={17} /> ১৫ ডিসেম্বর ২০২৬ রাত ১১:৫৯-এর পর এই পেজ স্বয়ংক্রিয়ভাবে locked হবে।</div></section>; }
+function ApplicationChooser({ chooseMode }: { chooseMode: (mode: "player" | "franchise") => void }) { return <section className="shell chooser"><div className="chooser-label"><span className="eyebrow">Step 01 · Choose your entry</span><h2>আপনি কীভাবে GPL-এ আসছেন?</h2><p>আপনার পথ বেছে নিন। পরের ধাপে প্রয়োজনীয় তথ্য ও payment instructions দেওয়া থাকবে।</p></div><div className="chooser-grid"><button onClick={() => chooseMode("player")} className="chooser-card"><span className="chooser-no">01</span><span className="chooser-icon"><UsersRound /></span><h3>Apply as Player</h3><p>নিজের ক্রিকেট প্রোফাইল দিয়ে আবেদন করুন।</p><b>Fee · 20৳ <ArrowRight size={17} /></b></button><button onClick={() => chooseMode("franchise")} className="chooser-card franchise-choice"><span className="chooser-no">02</span><span className="chooser-icon"><Trophy /></span><h3>Apply as Franchise</h3><p>একটি নির্ধারিত ফ্রাঞ্চাইজি বেছে আবেদন করুন।</p><b>Fee · 500৳ <ArrowRight size={17} /></b></button></div><div className="chooser-note"><LockKeyhole size={17} /> ১৫ ডিসেম্বর ২০২৬ রাত ১১:৫৯-এর পর এই পেজ স্বয়ংক্রিয়ভাবে locked হবে।</div><Link className="status-check-link" href="/application/status">আগে আবেদন করেছেন? Application status দেখুন <ArrowRight size={16} /></Link></section>; }
 function FormSection({ title, number, children }: { title: string; number: string; children: React.ReactNode }) { return <fieldset className="form-section"><legend><span>{number}</span>{title}</legend>{children}</fieldset>; }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) { return <label className="field"><span>{label} {required && <i>*</i>}</span>{children}</label>; }
